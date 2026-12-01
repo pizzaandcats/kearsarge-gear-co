@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Size lineup demo | Kearsarge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --page:#f8f8f6; --panel:#eeeae1; --ink:#151829; --muted:#5b5f66; --soft:#8a8780;
+    --line:#d5d1c8; --floor:#b9b4aa; --ruler:#a5a09d; --navy:#1e2b45; --white:#fefefe;
+    --H:560px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--page);color:var(--ink);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+  .panel{background:var(--panel);max-width:1180px;margin:0 auto;padding:clamp(24px,5vw,56px) clamp(16px,4vw,48px) clamp(24px,4vw,40px)}
+  h1{font-size:clamp(30px,5.2vw,52px);line-height:1.04;letter-spacing:-.025em;font-weight:800;margin:0 0 14px}
+  .sub{font-size:clamp(16px,2.1vw,21px);line-height:1.45;color:var(--muted);margin:0 0 26px;max-width:40ch}
+  .controls{display:flex;flex-wrap:wrap;gap:10px 14px;margin-bottom:clamp(20px,4vw,36px)}
+  .seg{display:inline-flex;background:var(--white);border:1.5px solid #d9d6d0;border-radius:999px;padding:4px}
+  .seg button{font:inherit;font-size:clamp(13px,1.6vw,15px);font-weight:600;color:#4a4e57;background:transparent;border:0;border-radius:999px;padding:8px clamp(9px,1.6vw,16px);cursor:pointer;white-space:nowrap}
+  .seg button[aria-pressed="true"]{background:var(--navy);color:#fff}
+  .seg button:focus-visible{outline:2px solid var(--navy);outline-offset:2px}
+
+  .chart{display:flex;align-items:flex-start}
+  .scroller{flex:1;min-width:0;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:thin}
+  .track{position:relative;display:flex;justify-content:space-evenly;min-width:100%}
+  .grid{position:absolute;left:0;right:0;top:0;height:var(--H);pointer-events:none}
+  .gridline{position:absolute;left:0;right:0;height:1px;background:var(--line)}
+  .floor{position:absolute;left:0;right:0;bottom:0;height:1.5px;background:var(--floor)}
+  .col{flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+  .figwrap{height:var(--H);display:flex;align-items:flex-end;justify-content:center;position:relative;z-index:1}
+  .fig{position:relative;display:flex;align-items:flex-end;justify-content:center}
+  /* images carry a baked contact shadow in a strip below the soles (2.5% of body height); shift it below the floor line */
+  .fig img{display:block;height:102.5%;width:auto;max-width:none;transform:translateY(2.439%);transition:opacity .35s ease}
+  .fig .back{position:absolute;bottom:0;left:50%;transform:translate(-50%,2.439%);opacity:0}
+  .chart.show-back .fig .front{opacity:0}
+  .chart.show-back .fig .back{opacity:1}
+  .col.too-small img{filter:brightness(0) opacity(.14)}
+  .shadow{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);width:62%;height:10px;border-radius:50%;background:radial-gradient(ellipse at center, rgba(40,35,25,.28), rgba(40,35,25,0) 70%)}
+  .too-small-tag{position:absolute;top:42%;left:50%;transform:translateX(-50%);font-size:clamp(11px,1.4vw,14px);font-weight:600;color:#6c6a64;background:rgba(238,234,225,.9);padding:4px 10px;border-radius:999px;white-space:nowrap;display:none}
+  .col.too-small .too-small-tag{display:block}
+
+  .ruler{position:relative;flex:0 0 auto;width:clamp(40px,6vw,64px);height:var(--H)}
+  .ruler .spine{position:absolute;left:0;top:0;bottom:0;width:1.5px;background:var(--ruler)}
+  .tick{position:absolute;left:0;height:1.5px;background:var(--ruler)}
+  .rlabel.unit{font-weight:500;color:var(--soft)}
+  .tick.major{width:18px}
+  .tick.mid{width:11px}
+  .tick.minor{width:6px;height:1px;opacity:.8}
+  .rlabel{position:absolute;left:20px;transform:translateY(50%);font-size:clamp(11px,1.5vw,16px);font-weight:600;color:var(--muted);white-space:nowrap}
+
+  .lab{text-align:center;padding:clamp(14px,2.4vw,22px) 4px 6px;min-width:84px}
+  .lab .name{font-size:clamp(14px,2vw,21px);font-weight:700;margin-bottom:4px;white-space:nowrap}
+  .lab .stat{font-size:clamp(12px,1.6vw,17px);color:var(--muted);line-height:1.5;white-space:nowrap}
+  .lab .fit{display:inline-block;margin-top:8px;font-size:clamp(10.5px,1.4vw,14px);font-weight:600;padding:4px clamp(7px,1.2vw,10px);white-space:nowrap;border-radius:999px;background:#fff;color:var(--ink);border:1px solid #dcd8d0}
+  .lab .fit.fitted{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .lab .fit.off{color:#8a8780}
+  .swipe-hint{display:none;font-size:13px;color:var(--soft);margin-top:8px}
+  .chart.scrolls + .swipe-hint{display:block}
+  .notes{margin-top:clamp(18px,3vw,28px);font-size:13px;color:var(--soft);line-height:1.5}
+</style>
+</head>
+<body>
+<section class="panel" aria-labelledby="t">
+  <h1 id="t">Sun Hoody sizing</h1>
+  <p class="sub">Five builds, shown at true relative height. We size by chest, so your height alone won't tell you your size.</p>
+
+  <div class="controls">
+    <div class="seg" role="group" aria-label="Size shown">
+      <button data-size="best" aria-pressed="true">Best fit</button>
+      <button data-size="XS" aria-pressed="false">XS</button>
+      <button data-size="S" aria-pressed="false">S</button>
+      <button data-size="M" aria-pressed="false">M</button>
+      <button data-size="L" aria-pressed="false">L</button>
+      <button data-size="XL" aria-pressed="false">XL</button>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button data-view="front" aria-pressed="true">Front</button>
+      <button data-view="back" aria-pressed="false">Back</button>
+    </div>
+    <div class="seg" role="group" aria-label="Units">
+      <button data-units="imperial" aria-pressed="true">Imperial</button>
+      <button data-units="metric" aria-pressed="false">Metric</button>
+    </div>
+  </div>
+
+  <div class="chart" id="chart">
+    <div class="scroller" id="scroller">
+      <div class="track" id="track">
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+    <div class="ruler" id="ruler" aria-hidden="true"></div>
+  </div>
+  <div class="swipe-hint">Swipe to see all five.</div>
+
+  <p class="notes">Heights are shown in shoes, about 1" over barefoot height. Images are AI-generated stand-ins until real fit photos are shot.</p>
+</section>
+
+<script>
+const MAX_IN = 74;   // top of the scale, in inches
+const SHOE_IN = 1;
+const MIN_H = 380;   // below this, the row scrolls sideways instead of shrinking
+// aspect = image width / height (widest of front and back), from the cutouts
+const men = [
+  {id:"runner",   name:"Theo", build:"runner",   size:"XS", hIn:63, lb:125, chest:36,   aspect:0.3688},
+  {id:"lifter",   name:"Luca", build:"lifter",   size:"S",  hIn:64, lb:155, chest:38.5, aspect:0.3769},
+  {id:"hiker",    name:"Henrik", build:"hiker",    size:"M",  hIn:67, lb:165, chest:41,   aspect:0.3691},
+  {id:"wrestler", name:"Jules", build:"wrestler", size:"L",  hIn:65, lb:170, chest:44,   aspect:0.4000},
+  {id:"rucker",   name:"Mateo", build:"rucker",   size:"XL", hIn:68, lb:195, chest:47,   aspect:0.4304}
+];
+// garment chest (around): XS 34.5, S 37.5, M 40.5, L 43.5, XL 46.5
+const fit = {
+  runner:   {XS:"Fitted",    S:"Relaxed",   M:"Loose",   L:"Baggy",   XL:"Baggy"},
+  lifter:   {XS:"Snug",      S:"Fitted",    M:"Relaxed", L:"Loose",   XL:"Baggy"},
+  hiker:    {XS:"Tight",     S:"Snug",      M:"Fitted",  L:"Relaxed", XL:"Loose"},
+  wrestler: {XS:"Too small", S:"Tight",     M:"Snug",    L:"Fitted",  XL:"Relaxed"},
+  rucker:   {XS:"Too small", S:"Too small", M:"Tight",   L:"Snug",    XL:"Fitted"}
+};
+// shirt images available so far: man -> sizes. Missing cells show the shirtless base.
+const shirts = {
+  runner: ["XS", "S", "M", "L", "XL"],
+  lifter: ["XS", "S", "M", "L", "XL"],
+  hiker: ["XS", "S", "M", "L", "XL"],
+  wrestler: ["S", "M", "L", "XL"],
+  rucker: ["M", "L", "XL"]
+};
+const hasShirt = (id,size) => (shirts[id]||[]).includes(size);
+const decoded = {};
+function decodeSrc(src){
+  if(!decoded[src]){ const im = new Image(); im.src = src; decoded[src] = im.decode().catch(()=>{}); }
+  return decoded[src];
+}
+function preloadAll(){
+  men.forEach(m=>["front","back"].forEach(v=>{
+    decodeSrc(`img/${m.id}-${v}.webp`);
+    (shirts[m.id]||[]).forEach(sz=>decodeSrc(`img/shirts/${m.id}-${sz}-${v}.webp`));
+  }));
+}
+const state = {size:"best", view:"front", units:"imperial"};
+
+const ftIn = i => `${Math.floor(i/12)}'${i%12}"`;
+const cm = i => Math.round(i*2.54);
+const kg = lb => Math.round(lb*0.4536);
+const chestTxt = c => Number.isInteger(c) ? `${c}"` : `${Math.floor(c)}½"`;
+
+function build(){
+  const track = document.getElementById("track");
+  men.forEach(m=>{
+    const col = document.createElement("div");
+    col.className = "col"; col.dataset.id = m.id;
+    col.innerHTML = `
+      <div class="figwrap">
+        <div class="fig">
+          <img class="front" src="img/${m.id}-front.webp" alt="${m.name}, ${m.build} build, ${ftIn(m.hIn)}, front view">
+          <img class="back" src="img/${m.id}-back.webp" alt="${m.name}, ${m.build} build, ${ftIn(m.hIn)}, back view">
+          <span class="too-small-tag">Too small</span>
+        </div>
+      </div>
+      <div class="lab"></div>`;
+    track.appendChild(col);
+  });
+}
+
+function layout(){
+  const scroller = document.getElementById("scroller");
+  const avail = scroller.clientWidth;
+  // width each figure needs per pixel of stage height, plus a gap of 6% of H per column
+  const perH = men.reduce((s,m)=> s + m.aspect*(m.hIn+SHOE_IN)/MAX_IN + 0.06, 0);
+  let H = Math.min(600, avail / perH);
+  const scrolls = H < MIN_H;
+  if(scrolls) H = MIN_H;
+  document.documentElement.style.setProperty("--H", Math.round(H) + "px");
+  document.getElementById("chart").classList.toggle("scrolls", scrolls);
+  document.querySelectorAll(".col").forEach((col,i)=>{
+    const m = men[i];
+    const figH = H*(m.hIn+SHOE_IN)/MAX_IN;
+    const figW = figH*m.aspect;
+    col.querySelector(".fig").style.height = figH + "px";
+    col.style.width = Math.max(figW + H*0.06, 84) + "px";
+  });
+  document.getElementById("track").style.width = scrolls ? (perH*H) + "px" : "";
+}
+
+function renderScale(){
+  const grid = document.getElementById("grid");
+  const ruler = document.getElementById("ruler");
+  grid.innerHTML = '<div class="floor"></div>'; ruler.innerHTML = '<div class="spine"></div>';
+  const pos = inches => (inches / MAX_IN * 100) + "%";
+  if(state.units === "imperial"){
+    for(let ft=1; ft*12<=MAX_IN; ft++){
+      grid.insertAdjacentHTML("beforeend", `<div class="gridline" style="bottom:${pos(ft*12)}"></div>`);
+      ruler.insertAdjacentHTML("beforeend", `<div class="rlabel" style="bottom:${pos(ft*12)}">${ft}'</div>`);
+    }
+    // a tick every inch, a longer one at each half foot, the longest at each foot
+    for(let i=1; i<=72; i++){
+      const cls = i%12===0 ? 'major' : (i%6===0 ? 'mid' : 'minor');
+      ruler.insertAdjacentHTML("beforeend", `<div class="tick ${cls}" style="bottom:${pos(i)}"></div>`);
+    }
+  } else {
+    // a tick every 5 cm, a longer one every 10 cm, labeled lines every 50 cm
+    for(let c=50; c<=150; c+=50){
+      grid.insertAdjacentHTML("beforeend", `<div class="gridline" style="bottom:${pos(c/2.54)}"></div>`);
+      ruler.insertAdjacentHTML("beforeend", `<div class="rlabel" style="bottom:${pos(c/2.54)}">${c}</div>`);
+    }
+    ruler.insertAdjacentHTML("beforeend", `<div class="rlabel unit" style="bottom:${pos(180/2.54)}">cm</div>`);
+    for(let c=5; c<=180; c+=5){
+      const cls = c%50===0 ? 'major' : (c%10===0 ? 'mid' : 'minor');
+      ruler.insertAdjacentHTML("beforeend", `<div class="tick ${cls}" style="bottom:${pos(c/2.54)}"></div>`);
+    }
+  }
+}
+
+function renderLabels(){
+  document.querySelectorAll(".col").forEach((col,i)=>{
+    const m = men[i];
+    const imp = state.units === "imperial";
+    const h = imp ? ftIn(m.hIn) : `${cm(m.hIn)} cm`;
+    const w = imp ? `${m.lb} lb` : `${kg(m.lb)} kg`;
+    const c = imp ? `${chestTxt(m.chest)} chest` : `${cm(m.chest)} cm chest`;
+    let badge;
+    if(state.size === "best"){
+      badge = `<span class="fit fitted">Wears ${m.size}</span>`;
+    } else {
+      const f = fit[m.id][state.size];
+      const cls = f === "Fitted" ? "fitted" : (f === "Too small" ? "off" : "");
+      badge = `<span class="fit ${cls}">${f}</span>`;
+    }
+    col.querySelector(".lab").innerHTML = `
+      <div class="name">${m.name}</div>
+      <div class="stat">${h}</div>
+      <div class="stat">${w}</div>
+      <div class="stat">${c}</div>
+      ${badge}`;
+    const tooSmall = state.size !== "best" && fit[m.id][state.size] === "Too small";
+    const shown = state.size === "best" ? m.size : state.size;
+    const dressed = !tooSmall && hasShirt(m.id, shown);
+    const srcs = {};
+    // too-small cells show a gray silhouette of the man in his own size, so its shape matches his dressed images
+    const silhouette = tooSmall && hasShirt(m.id, m.size);
+    ["front","back"].forEach(v=>{ srcs[v] = dressed ? `img/shirts/${m.id}-${shown}-${v}.webp`
+                                        : silhouette ? `img/shirts/${m.id}-${m.size}-${v}.webp`
+                                        : `img/${m.id}-${v}.webp`; });
+    // swap only after the new images are decoded, so a base image never flashes in between
+    const token = (col._token = (col._token||0) + 1);
+    Promise.all(Object.values(srcs).map(decodeSrc)).then(()=>{
+      if(token !== col._token) return;           // a newer click won
+      ["front","back"].forEach(v=>{
+        const img = col.querySelector("img."+v);
+        if(img.getAttribute("src") !== srcs[v]) img.setAttribute("src", srcs[v]);
+        img.alt = `${m.name}, ${m.build} build, ${ftIn(m.hIn)}, ${dressed ? "in size "+shown : (tooSmall ? "too small" : "base image")}, ${v} view`;
+      });
+      col.classList.toggle("too-small", tooSmall);
+    });
+  });
+}
+
+function applyState(){
+  document.getElementById("chart").classList.toggle("show-back", state.view === "back");
+  document.querySelectorAll("[data-size]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.size===state.size));
+  document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.view===state.view));
+  document.querySelectorAll("[data-units]").forEach(b=>b.setAttribute("aria-pressed", b.dataset.units===state.units));
+  renderScale(); renderLabels();
+}
+
+document.querySelectorAll("[data-size]").forEach(b=>b.addEventListener("click",()=>{state.size=b.dataset.size;applyState();}));
+document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{state.view=b.dataset.view;applyState();}));
+document.querySelectorAll("[data-units]").forEach(b=>b.addEventListener("click",()=>{state.units=b.dataset.units;applyState();}));
+window.addEventListener("resize", layout);
+
+build(); layout(); applyState(); preloadAll();
+</script>
+</body>
+</html>
